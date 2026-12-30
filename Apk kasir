@@ -1,0 +1,226 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ */
+
+package com.mycompany.mbohksr;
+        import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.text.NumberFormat;
+import java.util.Locale;
+
+public class Mbohksr extends JFrame {
+
+    private final DefaultTableModel model;
+    private final JTable tabel;
+    private final JLabel totalLabel;
+    private final JTextField namaField, hargaField, jumlahField;
+    private int total = 0;
+
+    private final NumberFormat rupiah =
+            NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+
+    public Mbohksr() {
+        setTitle("KasirKu - Aplikasi Kasir");
+        setSize(900, 600);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(10, 10));
+
+        JPanel header = new JPanel();
+        header.setBackground(new Color(25, 135, 84));
+        JLabel judul = new JLabel("TOKO CAK MUZZ");
+        judul.setForeground(Color.WHITE);
+        judul.setFont(new Font("Arial", Font.BOLD, 26));
+        header.add(judul);
+        add(header, BorderLayout.NORTH);
+
+        JPanel form = new JPanel(new GridLayout(4, 2, 10, 10));
+        form.setBorder(BorderFactory.createTitledBorder("Tambah Produk"));
+
+        namaField = new JTextField();
+        hargaField = new JTextField();
+        jumlahField = new JTextField();
+
+        form.add(new JLabel("Nama Produk"));
+        form.add(namaField);
+        form.add(new JLabel("Harga"));
+        form.add(hargaField);
+        form.add(new JLabel("Jumlah"));
+        form.add(jumlahField);
+
+        JButton tambah = new JButton("Tambah Produk");
+        JButton hapus = new JButton("Hapus Produk");
+        form.add(tambah);
+        form.add(hapus);
+
+        model = new DefaultTableModel(
+                new String[]{"Produk", "Harga", "Jumlah", "Subtotal"}, 0
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        tabel = new JTable(model);
+        tabel.setRowHeight(26);
+        JScrollPane scroll = new JScrollPane(tabel);
+
+        JPanel tengah = new JPanel(new BorderLayout(8, 8));
+        tengah.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        tengah.add(form, BorderLayout.NORTH);
+        tengah.add(scroll, BorderLayout.CENTER);
+        add(tengah, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 10));
+        totalLabel = new JLabel("Total: " + rupiah.format(0));
+        totalLabel.setFont(new Font("Arial", Font.BOLD, 20));
+
+        JButton bayar = new JButton("BAYAR");
+        JButton reset = new JButton("RESET");
+
+        footer.add(totalLabel);
+        footer.add(bayar);
+        footer.add(reset);
+        add(footer, BorderLayout.SOUTH);
+
+        tambah.addActionListener(e -> tambahProduk());
+        hapus.addActionListener(e -> hapusProduk());
+        bayar.addActionListener(e -> pembayaran());
+        reset.addActionListener(e -> resetTransaksi());
+    }
+
+    private void tambahProduk() {
+        String nama = namaField.getText().trim();
+
+        try {
+            int harga = Integer.parseInt(hargaField.getText().trim());
+            int jumlah = Integer.parseInt(jumlahField.getText().trim());
+
+            if (nama.isEmpty() || harga <= 0 || jumlah <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Nama, harga, dan jumlah harus diisi dengan benar.");
+                return;
+            }
+
+            int subtotal = Math.multiplyExact(harga, jumlah);
+            model.addRow(new Object[]{
+                    nama, rupiah.format(harga), jumlah, rupiah.format(subtotal)
+            });
+
+            total = Math.addExact(total, subtotal);
+            perbaruiTotal();
+
+            namaField.setText("");
+            hargaField.setText("");
+            jumlahField.setText("");
+            namaField.requestFocus();
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Harga dan jumlah harus berupa angka bulat.");
+        } catch (ArithmeticException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Nominal terlalu besar.");
+        }
+    }
+
+    private void hapusProduk() {
+        int baris = tabel.getSelectedRow();
+
+        if (baris < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Pilih produk yang ingin dihapus terlebih dahulu.");
+            return;
+        }
+
+        int harga = Integer.parseInt(
+                model.getValueAt(baris, 1).toString().replaceAll("[^0-9]", "")
+        );
+        int jumlah = Integer.parseInt(model.getValueAt(baris, 2).toString());
+
+        total -= harga * jumlah;
+        model.removeRow(baris);
+        perbaruiTotal();
+    }
+
+    private void pembayaran() {
+        if (total <= 0) {
+            JOptionPane.showMessageDialog(this, "Keranjang masih kosong.");
+            return;
+        }
+
+        String input = JOptionPane.showInputDialog(
+                this, "Masukkan uang pembayaran (angka saja):"
+        );
+
+        if (input == null) {
+            return;
+        }
+
+        try {
+            int uang = Integer.parseInt(input.trim());
+
+            if (uang < total) {
+                JOptionPane.showMessageDialog(this,
+                        "Uang pembayaran kurang " + rupiah.format(total - uang));
+                return;
+            }
+
+            int kembalian = uang - total;
+            StringBuilder struk = new StringBuilder();
+            struk.append("             TOKO CAK MUZZ\n");
+            struk.append("--------------------------------\n");
+
+            for (int i = 0; i < model.getRowCount(); i++) {
+                struk.append(model.getValueAt(i, 0))
+                        .append(" x ")
+                        .append(model.getValueAt(i, 2))
+                        .append("\n")
+                        .append("   ")
+                        .append(model.getValueAt(i, 3))
+                        .append("\n");
+            }
+
+            struk.append("--------------------------------\n");
+            struk.append("Total     : ").append(rupiah.format(total)).append("\n");
+            struk.append("Bayar     : ").append(rupiah.format(uang)).append("\n");
+            struk.append("Kembalian : ").append(rupiah.format(kembalian)).append("\n");
+            struk.append("\n       Terima kasih!");
+
+            JTextArea areaStruk = new JTextArea(struk.toString());
+            areaStruk.setEditable(false);
+            areaStruk.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+            JOptionPane.showMessageDialog(this, new JScrollPane(areaStruk),
+                    "Struk Pembayaran", JOptionPane.INFORMATION_MESSAGE);
+
+            resetTransaksi();
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Masukkan nominal pembayaran berupa angka bulat.");
+        }
+    }
+
+    private void perbaruiTotal() {
+        totalLabel.setText("Total: " + rupiah.format(total));
+    }
+
+    private void resetTransaksi() {
+        model.setRowCount(0);
+        total = 0;
+        perbaruiTotal();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (ClassNotFoundException | IllegalAccessException | InstantiationException | UnsupportedLookAndFeelException ignored) {
+                // Gunakan tampilan bawaan jika tema sistem tidak tersedia.
+            }
+            new Mbohksr().setVisible(true);
+        });
+    }
+}
